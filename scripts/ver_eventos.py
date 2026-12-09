@@ -7,7 +7,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-DB = Path(__file__).parent / 'data' / 'inbox.db'
+DB = Path(__file__).resolve().parent.parent / 'data' / 'inbox.db'
 COLUMNAS = ['n', 'origen', 'event_id', 'event_type', 'resultado', 'fecha', 'hora']
 
 

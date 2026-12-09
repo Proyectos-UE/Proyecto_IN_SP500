@@ -19,7 +19,7 @@ from models import Company, Evento, PricePoint, PriceSeries, Sector, ValidacionB
 
 load_dotenv()
 
-DATA = Path(__file__).parent / 'data'
+DATA = Path(__file__).resolve().parent.parent / 'data'
 
 # Ticker válido: letras, números, punto o guion (AAPL, BRK-B), de 1 a 10 caracteres
 Ticker = Annotated[str, PathParam(pattern=r'^[A-Za-z0-9.\-]{1,10}$', description='Símbolo, p. ej. AAPL')]
