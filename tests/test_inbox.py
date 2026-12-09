@@ -3,8 +3,8 @@ import sqlite3
 
 import pytest
 
-from inbox import EventConflict, Inbox
-from models import Evento
+from api.inbox import EventConflict, Inbox
+from api.models import Evento
 from test_endpoints import EVENTO, firmar
 
 
