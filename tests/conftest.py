@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app import create_app
+from api.app import create_app
 
 SECRET = b"secreto-de-prueba"
 ORIGEN = {"x-origen": "dispositivo-test"}

@@ -13,13 +13,13 @@ from fastapi import Path as PathParam, Query
 from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
 
-from datos import DataStore
-from inbox import EventConflict, Inbox
-from models import Company, Evento, PricePoint, PriceSeries, Sector, ValidacionBase
+from api.datos import DataStore
+from api.inbox import EventConflict, Inbox
+from api.models import Company, Evento, PricePoint, PriceSeries, Sector, ValidacionBase
 
 load_dotenv()
 
-DATA = Path(__file__).parent / 'data'
+DATA = Path(__file__).resolve().parent.parent / 'data'
 
 # Ticker válido: letras, números, punto o guion (AAPL, BRK-B), de 1 a 10 caracteres
 Ticker = Annotated[str, PathParam(pattern=r'^[A-Za-z0-9.\-]{1,10}$', description='Símbolo, p. ej. AAPL')]

@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from models import Evento
+from api.models import Evento
 
 
 class EventConflict(ValueError):
