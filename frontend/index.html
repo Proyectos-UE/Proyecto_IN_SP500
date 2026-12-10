@@ -1,105 +1,295 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Explorador S&P 500</title>
-  <link rel="stylesheet" href="/static/styles.css">
-  <script src="/static/app.js" defer></script>
-</head>
-<body>
-  <header class="cabecera">
-    <div class="contenedor cabecera-interior">
-      <a class="marca" href="/" aria-label="Inicio">S&P <span>500</span></a>
-      <span class="asignatura">Infraestructura en la nube · Ciencia de Datos</span>
-      <a href="/docs" target="_blank" rel="noopener">Ver API ↗</a>
-    </div>
-  </header>
-
-  <main class="contenedor">
-    <section class="introduccion">
-      <div>
-        <p class="etiqueta">EXPLORADOR DE EMPRESAS</p>
-        <h1>Los datos, más claros.</h1>
-        <p>Consulta empresas del S&P 500 y explora la evolución de sus precios.</p>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Explorador S&P 500</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <header class="cabecera">
+      <div class="contenedor cabecera-interior">
+        <a class="marca" href="/" aria-label="Inicio">S&P <span>500</span></a>
+        <span class="asignatura"
+          >Infraestructura en la nube · Ciencia de Datos</span
+        ><a href="/docs" target="_blank" rel="noopener">Ver API ↗</a>
       </div>
-      <button id="actualizar" class="boton-principal" type="button">Actualizar datos</button>
-    </section>
-
-    <section class="estado-api" aria-label="Estado de los datos">
-      <span id="estado-api">Conectando con la API…</span>
-      <span id="version">Versión: —</span>
-    </section>
-    <p id="mensaje" class="mensaje" role="status" aria-live="polite" hidden></p>
-
-    <div class="distribucion">
-      <section class="panel empresas" aria-labelledby="titulo-empresas">
-        <div class="titulo-panel">
-          <h2 id="titulo-empresas">Empresas</h2>
-          <span id="total-empresas" class="contador">—</span>
+    </header>
+    <main class="contenedor">
+      <section class="introduccion">
+        <div>
+          <p class="etiqueta">EXPLORADOR DE EMPRESAS</p>
+          <h1>Los datos, más claros.</h1>
+          <p>
+            Consulta empresas del S&P 500 y explora la evolución de sus precios.
+          </p>
         </div>
-        <div class="filtros">
-          <div>
-            <label for="busqueda">Buscar empresa o símbolo</label>
-            <input id="busqueda" type="search" placeholder="Ej. Apple o AAPL" disabled>
-          </div>
-          <div>
-            <label for="selector-sector">Sector</label>
-            <select id="selector-sector" disabled>
-              <option value="">Todos los sectores</option>
-            </select>
-          </div>
-        </div>
-        <div class="tabla-contenedor">
-          <table>
-            <caption class="solo-lector">Empresas disponibles. Selecciona un símbolo para ver el detalle.</caption>
-            <thead><tr><th>Símbolo</th><th>Empresa</th><th>Sector</th></tr></thead>
-            <tbody id="tabla-empresas"><tr><td colspan="3">Esperando datos…</td></tr></tbody>
-          </table>
-        </div>
-        <nav class="paginacion" aria-label="Páginas de empresas">
-          <button id="anterior" type="button" disabled>← Anterior</button>
-          <span id="pagina">Página 0 de 0</span>
-          <button id="siguiente" type="button" disabled>Siguiente →</button>
-        </nav>
       </section>
-
-      <section class="panel detalle" aria-labelledby="nombre-empresa">
-        <p class="etiqueta" id="ticker-empresa">FICHA DE EMPRESA</p>
-        <h2 id="nombre-empresa">Selecciona una empresa</h2>
-        <p id="descripcion-empresa" class="texto-secundario">Su información aparecerá aquí.</p>
-        <dl class="indicadores">
-          <div><dt>Último cierre del periodo (USD)</dt><dd id="ultimo-cierre">—</dd></div>
-          <div><dt>Capitalización (USD)</dt><dd id="capitalizacion">—</dd></div>
-          <div><dt>PER histórico</dt><dd id="per">—</dd></div>
-          <div><dt>Variación del periodo</dt><dd id="variacion">—</dd></div>
-        </dl>
-        <p id="fecha-datos" class="nota">Los datos no son cotizaciones en tiempo real.</p>
-
-        <form id="formulario-fechas" class="filtros-fechas">
-          <div><label for="desde">Desde</label><input id="desde" type="date" disabled></div>
-          <div><label for="hasta">Hasta</label><input id="hasta" type="date" disabled></div>
-          <button id="aplicar" type="submit" disabled>Aplicar</button>
-          <button id="restablecer" type="button" disabled>Últimas 30 sesiones</button>
-        </form>
-        <p id="mensaje-precios" class="nota" role="status" aria-live="polite">Elige una empresa para ver sus precios.</p>
-        <figure class="grafico-contenedor">
-          <svg id="grafico" viewBox="0 0 640 230" role="img" aria-label="Gráfico del precio de cierre" hidden></svg>
-          <figcaption>Cierre ajustado · USD</figcaption>
-        </figure>
-        <details>
-          <summary>Ver precios en tabla <span id="numero-precios"></span></summary>
-          <div class="tabla-contenedor historico">
-            <table>
-              <caption class="solo-lector">Precios del periodo, del más reciente al más antiguo.</caption>
-              <thead><tr><th>Fecha</th><th>Cierre (USD)</th><th>Volumen</th></tr></thead>
-              <tbody id="tabla-precios"><tr><td colspan="3">Sin selección.</td></tr></tbody>
+      <section class="estado-api" aria-label="Estado de los datos">
+        <span id="estado-api">Conectando con la API…</span
+        ><span id="version">Versión: —</span>
+      </section>
+      <p
+        id="mensaje"
+        class="mensaje"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></p>
+      <div class="distribucion">
+        <section class="panel empresas" aria-labelledby="titulo-empresas">
+          <div class="titulo-panel">
+            <h2 id="titulo-empresas">Empresas</h2>
+            <span id="total-empresas" class="contador">—</span>
+          </div>
+          <div class="filtros">
+            <div>
+              <label for="busqueda">Buscar empresa o símbolo</label
+              ><input
+                id="busqueda"
+                type="search"
+                placeholder="Ej. Apple o AAPL"
+                disabled
+              />
+            </div>
+            <div>
+              <label for="selector-sector">Sector</label
+              ><select id="selector-sector" disabled>
+                <option value="">Todos los sectores</option>
+              </select>
+            </div>
+          </div>
+          <div class="tabla-contenedor">
+            <table class="tabla-empresas">
+              <caption class="solo-lector">
+                Empresas. Activa los encabezados para ordenar.
+              </caption>
+              <thead>
+                <tr>
+                  <th>
+                    <button class="orden" data-sort="ticker">
+                      Símbolo <span></span>
+                    </button>
+                  </th>
+                  <th>
+                    <button class="orden" data-sort="name">
+                      Empresa <span></span>
+                    </button>
+                  </th>
+                  <th>
+                    <button class="orden" data-sort="sector">
+                      Sector <span></span>
+                    </button>
+                  </th>
+                  <th class="num">
+                    <button class="orden" data-sort="price">
+                      Último cierre <span></span>
+                    </button>
+                  </th>
+                  <th class="num">
+                    <button class="orden" data-sort="change">
+                      % Var. <span></span>
+                    </button>
+                  </th>
+                  <th aria-label="Tendencia">Tend.</th>
+                  <th aria-label="Favoritos">★</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-empresas">
+                <tr>
+                  <td colspan="7">Esperando datos…</td>
+                </tr>
+              </tbody>
             </table>
           </div>
-        </details>
-      </section>
-    </div>
-    <footer>Proyecto académico · Fuente: Yahoo Finance a través de la API del proyecto.</footer>
-  </main>
-</body>
+          <nav class="paginacion" aria-label="Páginas de empresas">
+            <button id="anterior" type="button" disabled>← Anterior</button
+            ><span id="pagina">Página 0 de 0</span
+            ><button id="siguiente" type="button" disabled>Siguiente →</button>
+          </nav>
+        </section>
+        <section class="panel detalle" aria-labelledby="nombre-empresa">
+          <div class="detalle-cabecera">
+            <div>
+              <p class="etiqueta" id="ticker-empresa">FICHA DE EMPRESA</p>
+              <h2 id="nombre-empresa">Selecciona una empresa</h2>
+              <p id="descripcion-empresa" class="texto-secundario">
+                Su información aparecerá aquí.
+              </p>
+            </div>
+            <button id="comparar" type="button" disabled>＋ Comparar</button>
+          </div>
+          <div class="indicadores" aria-label="Indicadores de la empresa">
+            <article
+              class="kpi"
+              tabindex="0"
+              role="button"
+              data-kpi="close"
+              aria-describedby="kpi-explicacion"
+            >
+              <dt>Último cierre (USD)</dt>
+              <dd id="ultimo-cierre">—</dd>
+              <small id="cierre-contexto">Selecciona empresa</small>
+            </article>
+            <article
+              class="kpi"
+              tabindex="0"
+              role="button"
+              data-kpi="market-cap"
+              aria-describedby="kpi-explicacion"
+            >
+              <dt>Capitalización (USD)</dt>
+              <dd id="capitalizacion">—</dd>
+              <small id="cap-contexto">Tamaño de mercado</small>
+            </article>
+            <article
+              class="kpi"
+              tabindex="0"
+              role="button"
+              data-kpi="pe"
+              aria-describedby="kpi-explicacion"
+            >
+              <dt>PER histórico</dt>
+              <dd id="per">—</dd>
+              <small id="per-contexto">Precio / beneficio</small>
+            </article>
+            <article
+              class="kpi"
+              id="kpi-variacion"
+              tabindex="0"
+              role="button"
+              data-kpi="change"
+              aria-describedby="kpi-explicacion"
+            >
+              <dt>Variación del periodo</dt>
+              <dd id="variacion">—</dd>
+              <small id="var-contexto">Respecto al primer cierre</small>
+            </article>
+          </div>
+          <aside
+            id="kpi-explicacion"
+            class="kpi-explicacion"
+            aria-live="polite"
+          >
+            <strong>Cómo leer los indicadores</strong>
+            <span
+              >Selecciona una tarjeta para conocer qué mide, cómo se calcula y
+              qué precauciones tener.</span
+            >
+          </aside>
+          <p id="fecha-datos" class="nota">
+            Los datos no son cotizaciones en tiempo real.
+          </p>
+          <div id="comparador" class="comparador" hidden>
+            <label for="selector-comparacion">Segunda empresa</label
+            ><select id="selector-comparacion"></select
+            ><button id="quitar-comparacion" type="button">
+              Quitar comparación
+            </button>
+          </div>
+          <form id="formulario-fechas" class="filtros-fechas">
+            <div>
+              <label for="desde">Desde</label
+              ><input id="desde" type="date" disabled />
+            </div>
+            <div>
+              <label for="hasta">Hasta</label
+              ><input id="hasta" type="date" disabled />
+            </div>
+            <button id="aplicar" type="submit" disabled>Aplicar</button>
+            <div class="rangos" aria-label="Rangos rápidos">
+              <button type="button" data-range="1S">1S</button
+              ><button type="button" data-range="1M">1M</button
+              ><button type="button" data-range="3M">3M</button
+              ><button type="button" data-range="6M">6M</button
+              ><button type="button" data-range="YTD">YTD</button
+              ><button type="button" data-range="1A">1A</button
+              ><button type="button" data-range="MAX">Máx</button>
+            </div>
+          </form>
+          <p id="mensaje-precios" class="nota" role="status" aria-live="polite">
+            Elige una empresa para ver sus precios.
+          </p>
+          <div class="grafico-controles" aria-label="Controles del gráfico">
+            <div class="control-grupo">
+              <span class="control-etiqueta">Visualización</span>
+              <div class="segmented" role="group" aria-label="Tipo de gráfico">
+                <button
+                  type="button"
+                  class="chart-mode active"
+                  data-chart-mode="area"
+                >
+                  Área
+                </button>
+                <button type="button" class="chart-mode" data-chart-mode="line">
+                  Línea
+                </button>
+                <button
+                  type="button"
+                  class="chart-mode"
+                  data-chart-mode="candles"
+                >
+                  Velas
+                </button>
+              </div>
+            </div>
+            <div class="control-leyenda">
+              <span id="chart-mode-description">Área de cierre</span>
+              <span class="tecla-ayuda"
+                >Pasa el cursor para medir una sesión</span
+              >
+            </div>
+          </div>
+          <figure class="grafico-contenedor">
+            <div id="tooltip" class="tooltip" role="status" hidden></div>
+            <svg
+              id="grafico"
+              viewBox="0 0 760 330"
+              role="img"
+              aria-label="Gráfico del precio de cierre"
+              hidden
+            ></svg>
+            <figcaption>
+              Cierre ajustado · USD · Pasa el cursor por el gráfico para
+              consultar cada sesión.
+            </figcaption>
+          </figure>
+          <details id="detalle-precios">
+            <summary>
+              Ver precios en tabla <span id="numero-precios"></span>
+            </summary>
+            <button id="exportar-csv" class="exportar" type="button" disabled>
+              Descargar CSV
+            </button>
+            <div class="tabla-contenedor historico">
+              <table>
+                <caption class="solo-lector">
+                  Precios del periodo, del más reciente al más antiguo.
+                </caption>
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th class="num">Cierre (USD)</th>
+                    <th class="num">Variación diaria</th>
+                    <th class="num">Volumen</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-precios">
+                  <tr>
+                    <td colspan="4">Sin selección.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+      </div>
+      <footer>
+        Proyecto académico · Fuente: Yahoo Finance a través de la API del
+        proyecto.
+      </footer>
+    </main>
+  </body>
 </html>
