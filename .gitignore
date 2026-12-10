@@ -2,8 +2,12 @@
 __pycache__/
 .DS_Store
 data/*
-HEAD
-.venv
 .venv/
+*.py[cod]
+.pytest_cache/
+
+# La muestra pequena y su procedencia si pueden versionarse.
+!data/sample/
+!data/sample/**
 
 

@@ -2,6 +2,20 @@
 
 API REST construida con **FastAPI** que sirve datos de las empresas del **S&P 500**: información de cada empresa, sectores y precios diarios históricos. Los datos se obtienen de Yahoo Finance mediante un proceso de ingesta separado de la API. Además, la API incluye un **webhook** firmado con HMAC que guarda los eventos recibidos en una base de datos SQLite sin duplicarlos.
 
+> **Entrega final:** la guía de evaluación, evidencias y comprobaciones está en [`docs/ENTREGA_FINAL.md`](docs/ENTREGA_FINAL.md).
+
+## Documentación del proyecto
+
+| Documento | Contenido |
+|---|---|
+| [Entrega final](docs/ENTREGA_FINAL.md) | Requisitos, ejecución, evidencias y checklist |
+| [Arquitectura](docs/ARQUITECTURA.md) | Componentes y diagramas de datos y webhook |
+| [Decisiones](docs/DECISIONES.md) | Motivos, alternativas y consecuencias |
+| [Despliegue AWS](docs/DESPLIEGUE_AWS.md) | Diagrama y evolución propuesta a producción |
+| [Uso de IA](docs/USO_IA.md) | Herramientas, partes afectadas y validación |
+| [Flujo Git](docs/FLUJO_GIT.md) | Ramas, PR, contribuciones y controles |
+| [Contrato de datos](docs/CONTRATO_DATOS.md) | Fuentes, esquema, calidad y procedencia |
+
 ## Índice
 
 1. [Estructura del proyecto](#estructura-del-proyecto)
@@ -36,8 +50,12 @@ Proyecto_IN_SP500/
 ├── scripts/                ← utilidades que se ejecutan a mano
 │   └── ver_eventos.py      # muestra los eventos guardados
 ├── tests/                  ← pruebas automáticas (pytest)
+├── docs/                   ← memoria, diagramas, decisiones, AWS e IA
+├── .github/workflows/      ← integración continua
 ├── data/                   ← datos generados (no se suben a Git)
 ├── .env.example            # plantilla de configuración
+├── Dockerfile
+├── docker-compose.yml
 ├── requirements.txt
 └── pytest.ini
 ```
@@ -53,7 +71,6 @@ python3 -m venv .venv
 source .venv/bin/activate          # macOS / Linux
 # .venv\Scripts\activate           # Windows
 python3 -m pip install -r requirements.txt
-python3 -m pip install lxml        # necesario para leer la lista de empresas de Wikipedia
 ```
 
 ## Configuración
@@ -271,10 +288,14 @@ Los tests **no necesitan la API arrancada ni los CSV reales**: crean datos de ej
 - **Acceso no autorizado al webhook:** sin firma, firma con otra clave y cuerpo modificado después de firmar (403), además de esquema inválido (422) y tamaño excesivo (413).
 - **Bandeja de eventos:** guardado, duplicados, conflicto de contenido (409), eventos de distintos orígenes y persistencia al reabrir la base.
 
+Estado validado para la entrega: **88 pruebas superadas** con Python 3.12 y las versiones de `requirements.txt`. En cada PR, GitHub Actions repite las pruebas y valida la sintaxis de `frontend/app.js`.
+
 ## Limitaciones conocidas
 
-- **Datos en memoria:** la API carga los CSV al arrancar y necesita reiniciarse para ver datos nuevos. Cada proceso tiene su propia copia.
-- **Ingesta sin validación de esquema:** los datos de Yahoo se guardan tal como llegan. Si la descarga se interrumpe, se conserva lo descargado hasta ese momento.
+- **Datos en memoria:** cada proceso mantiene su propia copia. La API detecta el cambio de `current.json` y recarga una versión publicada, pero no comparte memoria entre procesos.
+- **Dependencia externa:** la ingesta valida esquema y cobertura antes de publicar, pero sigue dependiendo de Yahoo Finance y Wikipedia. Una ejecución fallida conserva la versión anterior.
 - **Uso de los datos:** Yahoo Finance permite su uso personal. Por eso el dataset completo no se incluye en el repositorio (`data/` está en `.gitignore`).
 - **Sin autenticación en las consultas:** los GET son públicos y el servidor registra su origen fijo como `peticion-publica`. No se identifica individualmente a los visitantes. El webhook sí exige firma HMAC y una cabecera `x-origen` declarada por el emisor.
 - **Una sola instancia:** la base de eventos es un archivo SQLite local y no está pensada para varias instancias en paralelo.
+
+La evolución necesaria para AWS, incluyendo S3 y PostgreSQL, se detalla en [`docs/DESPLIEGUE_AWS.md`](docs/DESPLIEGUE_AWS.md).
