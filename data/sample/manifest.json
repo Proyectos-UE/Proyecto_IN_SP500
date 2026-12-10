@@ -1,0 +1,27 @@
+{
+  "version": "20261210T100716214114Z",
+  "fecha": "2026-12-10T10:07:16.214114+00:00",
+  "conector": "1.0.0",
+  "fuente": {
+    "precios_y_fundamentales": "Yahoo Finance (librería yfinance)",
+    "lista_de_empresas": "Wikipedia: List of S&P 500 companies"
+  },
+  "tickers_esperados": 503,
+  "version_anterior": null,
+  "precios": {
+    "recibidos": 1450619,
+    "validos": 1450619,
+    "rechazados": 0,
+    "motivos_rechazo": {},
+    "cobertura": 1.0,
+    "desde": "2015-01-02",
+    "hasta": "2026-12-09"
+  },
+  "fundamentales": {
+    "recibidos": 503,
+    "validos": 503,
+    "rechazados": 0,
+    "cobertura": 1.0
+  },
+  "resultado": "publicado"
+}
