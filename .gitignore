@@ -2,8 +2,8 @@
 __pycache__/
 .DS_Store
 data/*
+!data/sample/
 HEAD
 .venv
 .venv/
-
-
+!data/sample/

@@ -257,6 +257,29 @@ python3 scripts/ver_eventos.py        # los últimos 20
 python3 scripts/ver_eventos.py 50     # los últimos 50
 ```
 
+## Autenticación y autorización
+
+Los endpoints de datos (`/v1/...`) y `/health` son públicos: son datos de mercado
+públicos y los usa el frontend desde el navegador, donde una clave quedaría expuesta.
+
+Los endpoints de administración exigen una API key en la cabecera `X-API-Key`.
+Cada clave tiene un rol:
+
+| Endpoint | lector | admin |
+|---|---|---|
+| `GET /admin/eventos` | ✅ | ✅ |
+| `GET /admin/ingestas` | ✅ | ✅ |
+| `POST /admin/recargar` | ❌ 403 | ✅ |
+
+- Sin clave o con una clave incorrecta → **401** (cabecera `WWW-Authenticate: ApiKey`).
+- Clave válida sin permiso para la operación → **403**.
+- Las claves se definen en `.env` (`API_KEY_LECTOR`, `API_KEY_ADMIN`), que no se sube a Git.
+  Para generar una: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
+- Se comparan con `secrets.compare_digest` (tiempo constante).
+- Si no hay claves configuradas, nadie puede acceder a `/admin` (falla de forma segura).
+
+En `/docs`, usa el botón **Authorize** para introducir la clave.
+
 ## Tests
 
 ```bash

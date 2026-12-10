@@ -60,3 +60,11 @@ class Inbox:
                 (evento.origen, evento.event_id, evento.event_type, resultado,
                  ahora.date().isoformat(), ahora.strftime('%H:%M:%S'), contenido, digest))
         return 'guardado'
+
+    def ultimos(self, limite: int = 20) -> list[dict]:
+        """Devuelve los últimos eventos guardados, del más reciente al más antiguo."""
+        with self.connection() as db:
+            filas = db.execute(
+                'SELECT origen, event_id, event_type, resultado, fecha, hora '
+                'FROM eventos ORDER BY rowid DESC LIMIT ?', (limite,)).fetchall()
+        return [dict(fila) for fila in filas]
