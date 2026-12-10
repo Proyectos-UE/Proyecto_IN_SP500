@@ -36,25 +36,19 @@ def valid_signature(body: bytes, received: str, secretWH: bytes) -> bool:
     expected = 'sha256=' + hmac.new(secretWH, body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, received)
 
-# Declarada como Header para que aparezca como campo rellenable en /docs
-XOrigen = Annotated[str | None, Header(description='Dispositivo que envía la petición (obligatoria, 1 a 100 caracteres)')]
+# Las consultas públicas de la web no autentican un origen valido.
+# El origen se asigna en el servidor y no se acepta desde una cabecera del cliente.
+ORIGEN_PUBLICO = "peticion-externa"
+
+# El webhook sí recibe una clave declarada per el que hace la petición.
+XOrigenWebhook = Annotated[str | None, Header(description="Origen declarado por el emisor de la petición (1 a 100 caracteres)")]
 
 
 def comprobar_origen(valor: str | None) -> str:
-    """Devuelve el origen sin espacios o responde 422 si falta o no es válido."""
-    origen = (valor or '').strip()
+    origen = (valor or "").strip()
     if not 1 <= len(origen) <= 100:
-        raise HTTPException(422, 'Cabecera x-origen obligatoria (1 a 100 caracteres)')
+        raise HTTPException(422, "Cabecera x-origen obligatoria (1 a 100 caracteres)")
     return origen
-
-
-def exigir_origen(x_origen: XOrigen = None) -> str:
-    """Dependencia de los GET: lee la cabecera x-origen (FastAPI la muestra en /docs)."""
-    return comprobar_origen(x_origen)
-
-
-# Se declara como parámetro de los endpoints GET: origen: OrigenHeader
-OrigenHeader = Annotated[str, Depends(exigir_origen)]
 
 
 def to_company(row: dict) -> Company:
@@ -123,7 +117,7 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) ->
         return {"status": "ok", "data_loaded": store.loaded, "data_version": store.version}
 
     #Al pedir directamente el request no se muestra la información a rellenar en docs
-    async def validacionesBase(request: Request, x_origen: XOrigen = None) -> dict: 
+    async def validacionesBase(request: Request, x_origen: XOrigenWebhook = None) -> dict: 
         """Comprueba tamaño, firma (WEBHOOK_SECRET), cabecera x-origen y valida el cuerpo de la petición"""
         
         content_length = request.headers.get('content-length')
@@ -139,7 +133,7 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) ->
         if not valid_signature(bodyRaw, secret_recibido, secretWH):
             raise HTTPException(403, 'Firma Invalida')
 
-        # Dispositivo que envía el evento: junto con event_id forma la clave del evento
+        # Dispositivo que envía el evento: junto con event_id forma la clave del evento. Se asigna "peticion-externa"
         origen = comprobar_origen(x_origen)
 
         try:
@@ -170,13 +164,12 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) ->
     @app.get('/v1/companies', response_model=list[Company], tags=['empresas'])
     def list_companies(
         request: Request,
-        origen: OrigenHeader,
         sector: Annotated[str | None, Query(max_length=60)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> list[Company]:
         """Lista las empresas, con filtro por sector y paginación."""
-        guardar_llamada(request, origen)
+        guardar_llamada(request, ORIGEN_PUBLICO)
         require_data()
         rows = list(store.companies.values())
         if sector:
@@ -185,15 +178,15 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) ->
 
     @app.get('/v1/companies/{ticker}', response_model=Company, tags=['empresas'],
              responses={404: {'description': 'Empresa no encontrada'}})
-    def get_company(request: Request, origen: OrigenHeader, ticker: Ticker) -> Company:
+    def get_company(request: Request, ticker: Ticker) -> Company:
         """Datos de una empresa."""
-        guardar_llamada(request, origen)
+        guardar_llamada(request, ORIGEN_PUBLICO)
         return to_company(find_company(ticker))
 
     @app.get('/v1/sectors', response_model=list[Sector], tags=['empresas'])
-    def list_sectors(request: Request, origen: OrigenHeader) -> list[Sector]:
+    def list_sectors(request: Request) -> list[Sector]:
         """Sectores y número de empresas de cada uno."""
-        guardar_llamada(request, origen)
+        guardar_llamada(request, ORIGEN_PUBLICO)
         require_data()
         counts: dict[str, int] = {}
         for r in store.companies.values():
@@ -205,14 +198,13 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) ->
              responses={404: {'description': 'Empresa no encontrada'}})
     def get_prices(
         request: Request,
-        origen: OrigenHeader,
         ticker: Ticker,
         start: Annotated[date | None, Query(description='Desde (AAAA-MM-DD)')] = None,
         end: Annotated[date | None, Query(description='Hasta (AAAA-MM-DD)')] = None,
         limit: Annotated[int, Query(ge=1, le=5000)] = 1000,
     ) -> PriceSeries:
         """Precios diarios de una empresa. Si hay más de `limit`, devuelve los más recientes."""
-        guardar_llamada(request, origen)
+        guardar_llamada(request, ORIGEN_PUBLICO)
         if start and end and start > end:
             raise HTTPException(422, 'start no puede ser posterior a end')
         find_company(ticker)
