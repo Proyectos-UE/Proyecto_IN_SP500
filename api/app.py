@@ -106,8 +106,9 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) ->
             raise HTTPException(503, 'No se pudo guardar el evento')
 
     def require_data() -> None:
+        store.refresh_if_changed()  # si la ingesta ha publicado una versión nueva, se carga
         if not store.loaded:
-            raise HTTPException(503, 'Datos no disponibles: ejecuta antes sp500_yahoo.py')
+            raise HTTPException(503, 'Datos no disponibles: ejecuta antes la ingesta')
 
     def find_company(ticker: str) -> dict:
         require_data()
@@ -118,7 +119,8 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) ->
     
     @app.get("/health", tags=['sistema'])
     def health():
-        return {"status": "ok", "data_loaded": store.loaded}
+        store.refresh_if_changed()
+        return {"status": "ok", "data_loaded": store.loaded, "data_version": store.version}
 
     #Al pedir directamente el request no se muestra la información a rellenar en docs
     async def validacionesBase(request: Request, x_origen: XOrigen = None) -> dict: 

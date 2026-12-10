@@ -14,7 +14,7 @@ from conftest import SECRET
 def test_health_indica_datos_cargados(client):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "data_loaded": True}
+    assert response.json() == {"status": "ok", "data_loaded": True, "data_version": None}
 
 
 def test_listar_empresas(client):
