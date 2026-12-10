@@ -27,8 +27,31 @@ let empresas = [],
   ),
   peticion = 0,
   peticionTendencias = 0,
-  rangoActual = "30",
+  rangoActual = "initial",
+  chartMode = "area",
   actualizando = false;
+const EXPLICACIONES_KPI = {
+  close: {
+    titulo: "Último cierre",
+    texto:
+      "Es el precio de cierre de la última sesión disponible dentro del periodo. No es una cotización en tiempo real ni una orden de compra.",
+  },
+  "market-cap": {
+    titulo: "Capitalización",
+    texto:
+      "Estima el valor total de mercado de la empresa: acciones en circulación multiplicadas por su precio. El dato procede de los fundamentales del dataset.",
+  },
+  pe: {
+    titulo: "PER histórico",
+    texto:
+      "Relaciona el precio de la acción con el beneficio por acción. Un PER alto puede reflejar expectativas de crecimiento; siempre conviene compararlo con empresas del mismo sector.",
+  },
+  change: {
+    titulo: "Variación del periodo",
+    texto:
+      "Mide el cambio porcentual entre el primer y el último cierre del periodo visible: (último cierre ÷ primer cierre − 1) × 100.",
+  },
+};
 const numero = (v, d = 2) =>
   v == null || !Number.isFinite(Number(v))
     ? "—"
@@ -222,13 +245,17 @@ function renderRows({ cargarTendencias = true } = {}) {
 function parametrosPeriodo() {
   const from = $("desde").value,
     to = $("hasta").value,
-    params = new URLSearchParams({ limit: from || to ? "5000" : "30" });
+    limit = rangoActual === "MAX" || from || to ? "5000" : "30",
+    params = new URLSearchParams({ limit });
   if (from) params.set("start", from);
   if (to) params.set("end", to);
   return params;
 }
 function clavePeriodo() {
   return `${rangoActual}|${$("desde").value}|${$("hasta").value}`;
+}
+function activarFechas(activar) {
+  ["desde", "hasta", "aplicar"].forEach((id) => ($(id).disabled = !activar));
 }
 async function cargarTendenciasVisibles() {
   const visibles = filtradas.slice(
@@ -294,12 +321,13 @@ async function selectCompany(t) {
   $("comparador").hidden = true;
   $("desde").value = "";
   $("hasta").value = "";
-  rangoActual = "30";
+  rangoActual = "initial";
   document
     .querySelectorAll("[data-range]")
-    .forEach((b) => b.classList.toggle("active", b.dataset.range === "30"));
+    .forEach((b) => b.classList.remove("active"));
   $("ticker-empresa").textContent = t;
   $("nombre-empresa").textContent = "Cargando…";
+  activarFechas(false);
   showSkeleton();
   const req = ++peticion;
   try {
@@ -327,6 +355,7 @@ async function selectCompany(t) {
     $("fecha-datos").textContent =
       `Ficha descargada: ${fecha(c.updated_at)}. Datos no intradía.`;
     $("comparar").disabled = false;
+    activarFechas(true);
     await Promise.all([loadPrices(), cargarTendenciasVisibles()]);
     if (req === peticion) renderRows();
   } catch (e) {
@@ -353,9 +382,7 @@ async function loadPrices() {
     '<rect class="skeleton-chart" x="0" y="0" width="760" height="300"/>';
   $("tabla-precios").innerHTML = "";
   try {
-    const params = new URLSearchParams({ limit: from || to ? "5000" : "30" });
-    if (from) params.set("start", from);
-    if (to) params.set("end", to);
+    const params = parametrosPeriodo();
     const r = await api(
       `/v1/companies/${encodeURIComponent(seleccionado)}/prices?${params}`,
     );
@@ -438,11 +465,12 @@ function drawChart() {
     L = 68,
     R = 18,
     T = 24,
-    priceBottom = 225,
-    volBottom = 286,
+    priceBottom = 286,
     vals = preciosActuales.map((p) => p.close),
-    lo = Math.min(...vals),
-    hi = Math.max(...vals),
+    maximos = preciosActuales.map((p) => p.high ?? p.close),
+    minimos = preciosActuales.map((p) => p.low ?? p.close),
+    lo = Math.min(...(chartMode === "candles" ? minimos : vals)),
+    hi = Math.max(...(chartMode === "candles" ? maximos : vals)),
     pad = (hi - lo) * 0.1 || Math.max(hi * 0.01, 1),
     y0 = lo - pad,
     y1 = hi + pad,
@@ -455,8 +483,10 @@ function drawChart() {
     y = (v) => priceBottom - ((v - y0) / (y1 - y0)) * (priceBottom - T),
     positive = vals.at(-1) >= vals[0],
     color = positive ? "#087653" : "#c64f47";
-  const defs = add("defs");
-  defs.innerHTML = `<linearGradient id="areaFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity=".22"/><stop offset="100%" stop-color="${color}" stop-opacity=".01"/></linearGradient>`;
+  if (chartMode === "area") {
+    const defs = add("defs");
+    defs.innerHTML = `<linearGradient id="areaFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity=".22"/><stop offset="100%" stop-color="${color}" stop-opacity=".01"/></linearGradient>`;
+  }
   for (let i = 0; i < 4; i++) {
     const v = y0 + ((y1 - y0) * i) / 3,
       yy = y(v);
@@ -477,7 +507,9 @@ function drawChart() {
       .map((p) => `${x(Date.parse(p.date))},${y(p.close)}`)
       .join(" "),
     area = `${L},${priceBottom} ${pts} ${x(t1)},${priceBottom}`;
-  add("polygon", { points: area, fill: "url(#areaFill)" });
+  if (chartMode === "area") {
+    add("polygon", { points: area, fill: "url(#areaFill)" });
+  }
   add("line", {
     x1: L,
     x2: W - R,
@@ -486,13 +518,43 @@ function drawChart() {
     stroke: "#7b898d",
     "stroke-dasharray": "5 4",
   });
-  add("polyline", {
-    points: pts,
-    fill: "none",
-    stroke: color,
-    "stroke-width": 2.7,
-    "stroke-linejoin": "round",
-  });
+  if (chartMode !== "candles") {
+    add("polyline", {
+      points: pts,
+      fill: "none",
+      stroke: color,
+      "stroke-width": 2.7,
+      "stroke-linejoin": "round",
+    });
+  } else {
+    preciosActuales.forEach((precio, i) => {
+      const xx = x(Date.parse(precio.date)),
+        open = precio.open ?? precio.close,
+        close = precio.close,
+        high = precio.high ?? Math.max(open, close),
+        low = precio.low ?? Math.min(open, close),
+        ancho = Math.max(2, ((W - L - R) / preciosActuales.length) * 0.55),
+        alcista = close >= open,
+        cuerpoY = Math.min(y(open), y(close)),
+        cuerpoH = Math.max(1.5, Math.abs(y(close) - y(open)));
+      add("line", {
+        x1: xx,
+        x2: xx,
+        y1: y(high),
+        y2: y(low),
+        stroke: alcista ? "#087653" : "#c64f47",
+        "stroke-width": 1.4,
+      });
+      add("rect", {
+        x: xx - ancho / 2,
+        y: cuerpoY,
+        width: ancho,
+        height: cuerpoH,
+        fill: alcista ? "#087653" : "#c64f47",
+        rx: 1,
+      });
+    });
+  }
   if (comparado && preciosComparados.length > 1) {
     const base = preciosComparados[0].close,
       map = new Map(
@@ -555,25 +617,14 @@ function drawChart() {
     },
     "Precio inicial",
   );
-  const vols = preciosActuales.map((p) => p.volume || 0),
-    vmax = Math.max(1, ...vols),
-    step = (W - L - R) / Math.max(1, preciosActuales.length);
+  const step = (W - L - R) / Math.max(1, preciosActuales.length);
   preciosActuales.forEach((p, i) => {
-    const xx = x(Date.parse(p.date)),
-      h = ((p.volume || 0) / vmax) * 42;
-    add("rect", {
-      x: xx - step * 0.32,
-      y: volBottom - h,
-      width: Math.max(1, step * 0.64),
-      height: h,
-      fill: "#8da9a1",
-      opacity: 0.75,
-    });
+    const xx = x(Date.parse(p.date));
     const hit = add("rect", {
       x: xx - step / 2,
       y: T,
       width: Math.max(4, step),
-      height: volBottom - T,
+      height: priceBottom - T,
       "data-index": i,
       fill: "transparent",
       class: "hit",
@@ -581,13 +632,6 @@ function drawChart() {
     hit.addEventListener("pointerenter", () => showTooltip(i));
     hit.addEventListener("pointermove", (ev) => positionTooltip(ev));
     hit.addEventListener("pointerleave", () => ($("tooltip").hidden = true));
-  });
-  add("line", {
-    x1: L,
-    x2: W - R,
-    y1: volBottom,
-    y2: volBottom,
-    stroke: "#cfd9db",
   });
   add(
     "text",
@@ -605,14 +649,9 @@ function drawChart() {
     },
     fecha(preciosActuales.at(-1).date),
   );
-  add(
-    "text",
-    { x: L, y: 318, fill: "#465a62", "font-size": 10 },
-    "Volumen negociado",
-  );
   svg.setAttribute(
     "aria-label",
-    `Precio y volumen de ${seleccionado}; curva ${positive ? "positiva" : "negativa"}${comparado ? `, comparación normalizada con ${comparado}` : ""}`,
+    `Precio de ${seleccionado}; curva ${positive ? "positiva" : "negativa"}${comparado ? `, comparación normalizada con ${comparado}` : ""}`,
   );
   svg.removeAttribute("hidden");
 }
@@ -620,8 +659,12 @@ function showTooltip(i) {
   const p = preciosActuales[i],
     prev = preciosActuales[i - 1],
     d = prev ? (p.close / prev.close - 1) * 100 : null;
+  const detalle =
+    chartMode === "candles"
+      ? `A ${numero(p.open)} · Máx ${numero(p.high)} · Mín ${numero(p.low)} · C ${numero(p.close)}`
+      : `Cierre $${numero(p.close)}`;
   $("tooltip").textContent =
-    `${fecha(p.date)} · Cierre $${numero(p.close)} · Día ${d == null ? "—" : `${d >= 0 ? "+" : ""}${numero(d)}%`} · Vol. ${numero(p.volume, 0)}`;
+    `${fecha(p.date)} · ${detalle} · Día ${d == null ? "—" : `${d >= 0 ? "+" : ""}${numero(d)}%`} · Vol. ${numero(p.volume, 0)}`;
   $("tooltip").hidden = false;
 }
 function positionTooltip(ev) {
@@ -648,7 +691,7 @@ function setRange(code) {
   if (!preciosActuales.length) return;
   const end = preciosActuales.at(-1).date,
     d = new Date(`${end}T12:00:00Z`);
-  if (code === "MAX") {
+  if (code === "MAX" || code === "30") {
     $("desde").value = "";
     $("hasta").value = "";
   } else {
@@ -753,6 +796,50 @@ async function iniciar() {
     $("actualizar").disabled = false;
   }
 }
+
+function mostrarExplicacionKPI(kpi) {
+  const explicacion = EXPLICACIONES_KPI[kpi];
+  if (!explicacion) return;
+  $("kpi-explicacion").innerHTML =
+    `<strong>${explicacion.titulo}</strong><span>${explicacion.texto}</span>`;
+  document
+    .querySelectorAll(".kpi")
+    .forEach((tarjeta) =>
+      tarjeta.classList.toggle("seleccionado", tarjeta.dataset.kpi === kpi),
+    );
+}
+function cambiarModoGrafico(modo) {
+  chartMode = modo;
+  const nombres = {
+    area: "Área de cierre",
+    line: "Línea de cierre",
+    candles: "Velas OHLC",
+  };
+  $("chart-mode-description").textContent = nombres[modo];
+  document
+    .querySelectorAll("[data-chart-mode]")
+    .forEach((boton) =>
+      boton.classList.toggle("active", boton.dataset.chartMode === modo),
+    );
+  if (preciosActuales.length) drawChart();
+}
+
+document.querySelectorAll("[data-kpi]").forEach((tarjeta) => {
+  tarjeta.addEventListener("click", () =>
+    mostrarExplicacionKPI(tarjeta.dataset.kpi),
+  );
+  tarjeta.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      mostrarExplicacionKPI(tarjeta.dataset.kpi);
+    }
+  });
+});
+document.querySelectorAll("[data-chart-mode]").forEach((boton) => {
+  boton.addEventListener("click", () =>
+    cambiarModoGrafico(boton.dataset.chartMode),
+  );
+});
 
 document.querySelectorAll(".orden").forEach(
   (b) =>

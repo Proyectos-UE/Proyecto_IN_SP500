@@ -124,28 +124,64 @@
             </div>
             <button id="comparar" type="button" disabled>＋ Comparar</button>
           </div>
-          <div class="indicadores">
-            <div class="kpi">
+          <div class="indicadores" aria-label="Indicadores de la empresa">
+            <article
+              class="kpi"
+              tabindex="0"
+              role="button"
+              data-kpi="close"
+              aria-describedby="kpi-explicacion"
+            >
               <dt>Último cierre (USD)</dt>
               <dd id="ultimo-cierre">—</dd>
               <small id="cierre-contexto">Selecciona empresa</small>
-            </div>
-            <div class="kpi">
+            </article>
+            <article
+              class="kpi"
+              tabindex="0"
+              role="button"
+              data-kpi="market-cap"
+              aria-describedby="kpi-explicacion"
+            >
               <dt>Capitalización (USD)</dt>
               <dd id="capitalizacion">—</dd>
               <small id="cap-contexto">Tamaño de mercado</small>
-            </div>
-            <div class="kpi">
+            </article>
+            <article
+              class="kpi"
+              tabindex="0"
+              role="button"
+              data-kpi="pe"
+              aria-describedby="kpi-explicacion"
+            >
               <dt>PER histórico</dt>
               <dd id="per">—</dd>
               <small id="per-contexto">Precio / beneficio</small>
-            </div>
-            <div class="kpi" id="kpi-variacion">
+            </article>
+            <article
+              class="kpi"
+              id="kpi-variacion"
+              tabindex="0"
+              role="button"
+              data-kpi="change"
+              aria-describedby="kpi-explicacion"
+            >
               <dt>Variación del periodo</dt>
               <dd id="variacion">—</dd>
               <small id="var-contexto">Respecto al primer cierre</small>
-            </div>
+            </article>
           </div>
+          <aside
+            id="kpi-explicacion"
+            class="kpi-explicacion"
+            aria-live="polite"
+          >
+            <strong>Cómo leer los indicadores</strong>
+            <span
+              >Selecciona una tarjeta para conocer qué mide, cómo se calcula y
+              qué precauciones tener.</span
+            >
+          </aside>
           <p id="fecha-datos" class="nota">
             Los datos no son cotizaciones en tiempo real.
           </p>
@@ -173,15 +209,42 @@
               ><button type="button" data-range="6M">6M</button
               ><button type="button" data-range="YTD">YTD</button
               ><button type="button" data-range="1A">1A</button
-              ><button type="button" data-range="MAX">Máx</button
-              ><button type="button" data-range="30" class="active">
-                30 sesiones
-              </button>
+              ><button type="button" data-range="MAX">Máx</button>
             </div>
           </form>
           <p id="mensaje-precios" class="nota" role="status" aria-live="polite">
             Elige una empresa para ver sus precios.
           </p>
+          <div class="grafico-controles" aria-label="Controles del gráfico">
+            <div class="control-grupo">
+              <span class="control-etiqueta">Visualización</span>
+              <div class="segmented" role="group" aria-label="Tipo de gráfico">
+                <button
+                  type="button"
+                  class="chart-mode active"
+                  data-chart-mode="area"
+                >
+                  Área
+                </button>
+                <button type="button" class="chart-mode" data-chart-mode="line">
+                  Línea
+                </button>
+                <button
+                  type="button"
+                  class="chart-mode"
+                  data-chart-mode="candles"
+                >
+                  Velas
+                </button>
+              </div>
+            </div>
+            <div class="control-leyenda">
+              <span id="chart-mode-description">Área de cierre</span>
+              <span class="tecla-ayuda"
+                >Pasa el cursor para medir una sesión</span
+              >
+            </div>
+          </div>
           <figure class="grafico-contenedor">
             <div id="tooltip" class="tooltip" role="status" hidden></div>
             <svg

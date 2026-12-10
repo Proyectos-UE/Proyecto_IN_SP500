@@ -297,6 +297,30 @@ td.company-name {
   border-radius: 7px;
   min-height: 92px;
   transition: background 0.2s;
+  cursor: pointer;
+  border: 1px solid transparent;
+  position: relative;
+}
+.kpi:hover,
+.kpi:focus-visible,
+.kpi.seleccionado {
+  border-color: #9bc9ba;
+  background: #eef8f3;
+  outline: none;
+}
+.kpi::after {
+  content: "i";
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid #aac1ba;
+  border-radius: 50%;
+  color: var(--green);
+  font-size: 11px;
+  line-height: 17px;
+  text-align: center;
 }
 .kpi dt {
   font-size: 11px;
@@ -310,6 +334,21 @@ td.company-name {
 .kpi small {
   font-size: 11px;
   color: var(--muted);
+}
+.kpi-explicacion {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0 14px;
+  padding: 11px 13px;
+  border: 1px solid #cfe1da;
+  border-radius: 8px;
+  background: #f5fbf8;
+  color: var(--muted);
+  font-size: 12px;
+}
+.kpi-explicacion strong {
+  color: var(--ink);
+  font-size: 12px;
 }
 #kpi-variacion.positive {
   background: #e8f4ed;
@@ -339,6 +378,57 @@ td.company-name {
 }
 .comparador select {
   max-width: 260px;
+}
+.grafico-controles {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 16px 0 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fbfcfc;
+}
+.control-grupo {
+  display: grid;
+  gap: 5px;
+}
+.control-etiqueta {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.segmented {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #edf2f1;
+}
+.segmented button {
+  border: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  background: transparent;
+}
+.segmented button.active {
+  background: #fff;
+  color: var(--green);
+  box-shadow: 0 1px 3px #1c30381f;
+}
+.control-leyenda {
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
+}
+.tecla-ayuda {
+  color: #74868b;
 }
 .filtros-fechas {
   display: flex;
@@ -506,6 +596,13 @@ footer {
   }
   .comparador select {
     max-width: none;
+  }
+  .grafico-controles {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .control-leyenda {
+    text-align: left;
   }
 }
 
