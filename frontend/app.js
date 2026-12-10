@@ -29,7 +29,6 @@ async function consultarAPI(ruta) {
   const temporizador = setTimeout(() => control.abort(), 20000);
   try {
     const respuesta = await fetch(ruta, {
-      headers: { "x-origen": "web" },
       signal: control.signal,
       cache: "no-store"
     });
