@@ -5,5 +5,4 @@ data/*
 HEAD
 .venv
 .venv/
-
-
+!data/sample/
