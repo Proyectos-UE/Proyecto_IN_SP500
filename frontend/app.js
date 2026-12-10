@@ -24,23 +24,23 @@ function mostrarMensaje(texto = "", error = false) {
   elemento("mensaje").classList.toggle("error", error);
 }
 
-async function consultarAPI(ruta) {
+async function consultarAPI(path) {
   const control = new AbortController();
   const temporizador = setTimeout(() => control.abort(), 20000);
   try {
-    const respuesta = await fetch(ruta, {
+    const r = await fetch(path, {
       signal: control.signal,
       cache: "no-store"
     });
-    if (!respuesta.ok) {
+    if (!r.ok) {
       const errores = {
         404: "No se encuentra la empresa seleccionada.",
         422: "Revisa los parámetros de la consulta.",
         503: "La API no puede servir los datos. Comprueba la ingesta y la base de eventos."
       };
-      throw new Error(errores[respuesta.status] || `Error de la API (${respuesta.status}).`);
+      throw new Error(errores[r.status] || `Error de la API (${r.status}).`);
     }
-    return await respuesta.json();
+    return await r.json();
   } catch (error) {
     if (error.name === "AbortError") throw new Error("La API tarda demasiado en responder. Vuelve a intentarlo.");
     if (error instanceof TypeError) throw new Error("No se pudo conectar con la API. Comprueba que está arrancada.");
