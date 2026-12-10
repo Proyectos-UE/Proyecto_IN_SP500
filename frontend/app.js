@@ -742,7 +742,6 @@ function exportCSV() {
 async function iniciar() {
   if (actualizando) return;
   actualizando = true;
-  $("actualizar").disabled = true;
   $("estado-api").textContent = "Actualizando catálogo…";
   showSkeleton();
   mensaje("Cargando empresas…");
@@ -793,7 +792,6 @@ async function iniciar() {
     clearSkeleton();
   } finally {
     actualizando = false;
-    $("actualizar").disabled = false;
   }
 }
 
@@ -863,7 +861,6 @@ $("siguiente").onclick = () => {
   pagina++;
   renderRows();
 };
-$("actualizar").onclick = iniciar;
 $("formulario-fechas").onsubmit = (e) => {
   e.preventDefault();
   document
