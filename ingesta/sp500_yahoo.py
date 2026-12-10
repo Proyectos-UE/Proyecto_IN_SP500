@@ -8,9 +8,11 @@ tarda más, pero es reanudable. Si Yahoo bloquea, el script guarda lo que lleva
 y se detiene; al volver a ejecutarlo continúa donde se quedó.
 
 Instalación:  pip install yfinance pandas
-Uso:          python sp500_yahoo.py               # precios + fundamentales
-              python sp500_yahoo.py precios
-              python sp500_yahoo.py fundamentales
+Uso (desde la raíz del proyecto):
+              python -m ingesta.sp500_yahoo                 # precios + fundamentales
+              python -m ingesta.sp500_yahoo precios
+              python -m ingesta.sp500_yahoo fundamentales
+              python -m ingesta.sp500_yahoo muestra         # genera data/sample/
 """
 import argparse
 import os
@@ -22,6 +24,8 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+from ingesta.publicacion import DATA_DIR, exportar_muestra, preparar_staging, validar_y_publicar
+
 try:
     from yfinance.exceptions import YFRateLimitError
 except ImportError:  # versiones antiguas de yfinance
@@ -30,8 +34,9 @@ except ImportError:  # versiones antiguas de yfinance
 
 # ----------------------------- CONFIGURACIÓN ------------------------------
 TICKERS_URL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
-PRICES_FILE = "./data/sp500_precios.csv"
-FUNDAMENTALS_FILE = "./data/sp500_fundamentales.csv"
+# La descarga trabaja en staging: la API nunca lee estos archivos directamente
+PRICES_FILE = DATA_DIR / "staging" / "sp500_precios.csv"
+FUNDAMENTALS_FILE = DATA_DIR / "staging" / "sp500_fundamentales.csv"
 START_DATE = "2015-01-01"        # fecha inicial en la primera ejecución
 
 # Precios (una petición por lote)
@@ -119,7 +124,8 @@ def download_batch(batch: list[str], start: pd.Timestamp) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
-def update_prices(tickers: list[str]) -> None:
+def update_prices(tickers: list[str]) -> bool:
+    """Descarga precios nuevos a staging. Devuelve True si se recorrieron todos los lotes."""
     old, last = None, {}
     if os.path.exists(PRICES_FILE):
         old = pd.read_csv(PRICES_FILE, parse_dates=["Date"])
@@ -131,6 +137,7 @@ def update_prices(tickers: list[str]) -> None:
         return last[t] + timedelta(days=1) if t in last else default_start
 
     parts = []
+    completo = True
     try:
         for i in range(0, len(tickers), PRICE_BATCH_SIZE):
             batch = tickers[i:i + PRICE_BATCH_SIZE]
@@ -148,13 +155,15 @@ def update_prices(tickers: list[str]) -> None:
                 parts.append(df)
             time.sleep(PRICE_SLEEP)
     except StopRun as e:
+        completo = False
         print(f"\nDetenido: {e}\nSe guarda lo descargado; vuelve a ejecutar más tarde para continuar.")
     except KeyboardInterrupt:
+        completo = False
         print("\nInterrumpido por el usuario. Se guarda lo descargado.")
 
     if not parts:
         print("No hay datos nuevos de precios.")
-        return
+        return completo
     new = pd.concat(parts, ignore_index=True)
     if old is not None:
         new = pd.concat([old, new], ignore_index=True)
@@ -162,6 +171,7 @@ def update_prices(tickers: list[str]) -> None:
               .sort_values(["Ticker", "Date"]))
     new.to_csv(PRICES_FILE, index=False)
     print(f"Guardado {PRICES_FILE}: {len(new):,} filas, {new['Ticker'].nunique()} tickers")
+    return completo
 
 
 # ---------------------------- FUNDAMENTALES -------------------------------
@@ -196,7 +206,8 @@ def save_fundamentals(old: pd.DataFrame, rows: list[dict]) -> None:
     df[cols].to_csv(FUNDAMENTALS_FILE, index=False)
 
 
-def update_fundamentals(tickers: list[str]) -> None:
+def update_fundamentals(tickers: list[str]) -> tuple[bool, list[str]]:
+    """Descarga fundamentales a staging. Devuelve (terminó sin interrupción, tickers sin datos)."""
     old = pd.DataFrame(columns=["Ticker", "FechaDescarga"] + INFO_FIELDS)
     pending = tickers
     if os.path.exists(FUNDAMENTALS_FILE):
@@ -209,11 +220,12 @@ def update_fundamentals(tickers: list[str]) -> None:
     if not pending:
         print("Todo está actualizado (menos de "
               f"{FUNDAMENTALS_MAX_AGE_DAYS} días).")
-        return
+        return True, []
     est = (len(pending) * INFO_SLEEP + (len(pending) // INFO_BATCH_SIZE) * INFO_BATCH_PAUSE) / 60
     print(f"Tiempo estimado: ~{est:.0f} minutos")
 
     rows, failed, consecutive = [], [], 0
+    completo = True
     try:
         for i, t in enumerate(pending, 1):
             info = fetch_info(t)
@@ -236,28 +248,46 @@ def update_fundamentals(tickers: list[str]) -> None:
                 print(f"Pausa de {INFO_BATCH_PAUSE}s (progreso guardado)...")
                 time.sleep(INFO_BATCH_PAUSE)
     except StopRun as e:
+        completo = False
         print(f"\nDetenido: {e}\nVuelve a ejecutar más tarde: continuará donde se quedó.")
     except KeyboardInterrupt:
+        completo = False
         print("\nInterrumpido por el usuario. Se guarda el progreso.")
     finally:
         save_fundamentals(old, rows)
         print(f"Guardado {FUNDAMENTALS_FILE}: {len(rows)} tickers nuevos en esta ejecución")
         if failed:
             print(f"Sin datos ({len(failed)}): {', '.join(failed)}")
+    return completo, failed
 
 
 # --------------------------------- MAIN -----------------------------------
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("modo", nargs="?", default="todo",
-                        choices=["todo", "precios", "fundamentales"])
+                        choices=["todo", "precios", "fundamentales", "muestra"])
     args = parser.parse_args()
 
+    if args.modo == "muestra":
+        print(f"Muestra guardada en {exportar_muestra()}")
+        return
+
+    preparar_staging()          # crea data/staging y reutiliza lo ya descargado
     tickers = get_tickers()
-    if args.modo in ("todo", "precios"):
-        update_prices(tickers)
+    completo, motivo = True, None
+    if args.modo in ("todo", "precios") and not update_prices(tickers):
+        completo, motivo = False, "descarga de precios interrumpida"
     if args.modo in ("todo", "fundamentales"):
-        update_fundamentals(tickers)
+        ok, _ = update_fundamentals(tickers)
+        if not ok:
+            completo, motivo = False, "descarga de fundamentales interrumpida"
+
+    m = validar_y_publicar(tickers, completo, motivo)
+    if m["resultado"] == "publicado":
+        print(f"\nPublicada la versión {m['version']}: "
+              f"{m['precios']['validos']:,} precios válidos, {m['precios']['rechazados']:,} rechazados")
+    else:
+        print(f"\nNO se publica ({m['motivo']}). La API sigue con la versión anterior.")
 
 
 if __name__ == "__main__":
