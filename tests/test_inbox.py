@@ -87,15 +87,21 @@ def test_webhook_rechazado_no_guarda_nada(client, data_dir):
 # ---------------------------------------------------------------------------
 # Endpoints GET
 # ---------------------------------------------------------------------------
-def test_get_se_guarda_con_origen_metodo_y_ruta(client, data_dir):
-    assert client.get("/v1/sectors", headers={"x-origen": "sensor-01"}).status_code == 200
-    assert filas(data_dir / "inbox.db") == [("sensor-01", "GET /v1/sectors", "recibido")]
+def test_get_se_guarda_con_origen_asignado_por_servidor(client, data_dir):
+    assert client.get("/v1/sectors").status_code == 200
+    assert filas(data_dir / "inbox.db") == [("peticion-publica", "GET /v1/sectors", "recibido")]
+
+
+def test_get_ignora_x_origen_enviada_por_cliente(client, data_dir):
+    response = client.get("/v1/sectors", headers={"x-origen": "administrador"})
+    assert response.status_code == 200
+    assert filas(data_dir / "inbox.db") == [("peticion-publica", "GET /v1/sectors", "recibido")]
 
 
 @pytest.mark.parametrize("url", ["/v1/companies", "/v1/companies/AAPL", "/v1/companies/AAPL/prices", "/v1/sectors"])
 def test_cada_get_guarda_su_llamada(client, data_dir, url):
     assert client.get(url).status_code == 200
-    assert filas(data_dir / "inbox.db") == [("dispositivo-test", f"GET {url}", "recibido")]
+    assert filas(data_dir / "inbox.db") == [("peticion-publica", f"GET {url}", "recibido")]
 
 
 def test_cada_llamada_repetida_es_un_evento_distinto(client, data_dir):
@@ -104,19 +110,11 @@ def test_cada_llamada_repetida_es_un_evento_distinto(client, data_dir):
     assert contar(data_dir / "inbox.db") == 2
 
 
-@pytest.mark.parametrize("url", ["/v1/companies", "/v1/companies/AAPL", "/v1/companies/AAPL/prices", "/v1/sectors"])
-def test_get_sin_origen_responde_422_y_no_se_guarda(client, data_dir, url):
-    client.headers.pop("x-origen", None)
-    response = client.get(url)
-    assert response.status_code == 422
-    assert "x-origen" in response.json()["detail"]
-    assert contar(data_dir / "inbox.db") == 0
-
-
-@pytest.mark.parametrize("origen", ["", "   ", "x" * 101])
-def test_get_con_origen_invalido_responde_422(client, data_dir, origen):
-    assert client.get("/v1/sectors", headers={"x-origen": origen}).status_code == 422
-    assert contar(data_dir / "inbox.db") == 0
+@pytest.mark.parametrize("origen", ["", "sensor-01", "administrador", "x" * 101])
+def test_get_no_depende_de_x_origen_enviada_por_cliente(client, data_dir, origen):
+    response = client.get("/v1/sectors", headers={"x-origen": origen})
+    assert response.status_code == 200
+    assert filas(data_dir / "inbox.db") == [("peticion-publica", "GET /v1/sectors", "recibido")]
 
 
 def test_health_no_exige_origen_ni_se_guarda(client, data_dir):
@@ -128,7 +126,7 @@ def test_health_no_exige_origen_ni_se_guarda(client, data_dir):
 
 def test_get_de_empresa_inexistente_se_guarda_aunque_responda_404(client, data_dir):
     assert client.get("/v1/companies/ZZZZ").status_code == 404
-    assert filas(data_dir / "inbox.db") == [("dispositivo-test", "GET /v1/companies/ZZZZ", "recibido")]
+    assert filas(data_dir / "inbox.db") == [("peticion-publica", "GET /v1/companies/ZZZZ", "recibido")]
 
 
 @pytest.mark.parametrize("url", ["/v1/companies?limit=0", "/v1/companies/AA$PL"])
@@ -139,7 +137,7 @@ def test_get_con_parametros_invalidos_no_llega_al_endpoint_ni_se_guarda(client, 
 
 def test_sin_datos_tambien_se_guarda_la_llamada(client_sin_datos, tmp_path):
     assert client_sin_datos.get("/v1/sectors").status_code == 503
-    assert filas(tmp_path / "inbox.db") == [("dispositivo-test", "GET /v1/sectors", "recibido")]
+    assert filas(tmp_path / "inbox.db") == [("peticion-publica", "GET /v1/sectors", "recibido")]
 
 
 def test_ruta_inexistente_y_documentacion_no_se_guardan(client, data_dir):

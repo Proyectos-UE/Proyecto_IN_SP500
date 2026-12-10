@@ -1,6 +1,8 @@
 // Interfaz sin frameworks; conserva las rutas y el contrato HTTP de la API.
+// La página separa datos, estado de la interfaz y funciones de renderizado.
 const $ = (id) => document.getElementById(id);
 const POR_PAGINA = 10;
+// Traducción visual de los sectores. El filtro sigue usando el valor original.
 const SECTORES = {
   "Basic Materials": "Materiales básicos",
   "Communication Services": "Servicios de comunicación",
@@ -14,6 +16,8 @@ const SECTORES = {
   Technology: "Tecnología",
   Utilities: "Servicios públicos",
 };
+// Estado de la aplicación. Los campos _trend* se añaden a cada empresa para
+// conservar la tendencia cargada y evitar peticiones repetidas.
 let empresas = [],
   filtradas = [],
   pagina = 0,
@@ -52,6 +56,7 @@ const EXPLICACIONES_KPI = {
       "Mide el cambio porcentual entre el primer y el último cierre del periodo visible: (último cierre ÷ primer cierre − 1) × 100.",
   },
 };
+// Formateadores comunes para números y fechas del dataset.
 const numero = (v, d = 2) =>
   v == null || !Number.isFinite(Number(v))
     ? "—"
@@ -69,6 +74,8 @@ function mensaje(texto = "", error = false) {
   $("mensaje").hidden = !texto;
   $("mensaje").classList.toggle("error", error);
 }
+// Todas las peticiones incluyen el origen exigido por la API y un tiempo
+// máximo para que la interfaz no quede bloqueada si el backend no responde.
 async function api(path) {
   const c = new AbortController(),
     t = setTimeout(() => c.abort(), 20000);
@@ -103,6 +110,7 @@ function cell(row, text, cls = "") {
   row.append(td);
   return td;
 }
+// Muestra una carga provisional mientras se consulta el catálogo o el detalle.
 function showSkeleton() {
   document
     .querySelectorAll(".kpi dd,.kpi small")
@@ -123,6 +131,7 @@ function clearSkeleton() {
     .querySelectorAll(".skeleton")
     .forEach((e) => e.classList.remove("skeleton"));
 }
+// Aplica búsqueda, sector, favoritos y ordenación antes de mostrar la página.
 function filter({ cargarTendencias = true } = {}) {
   const q = $("busqueda").value.trim().toLowerCase(),
     s = $("selector-sector").value;
@@ -151,6 +160,7 @@ function filter({ cargarTendencias = true } = {}) {
   pagina = 0;
   renderRows({ cargarTendencias });
 }
+// Dibuja una mini-gráfica SVG con la serie de cierres de una empresa.
 function appendSparkline(td, values, cargando = false) {
   if (cargando) {
     td.textContent = "…";
@@ -188,6 +198,7 @@ function appendSparkline(td, values, cargando = false) {
   svg.append(line);
   td.append(svg);
 }
+// Renderiza las empresas visibles y conecta sus botones de selección y favoritos.
 function renderRows({ cargarTendencias = true } = {}) {
   const body = $("tabla-empresas");
   body.replaceChildren();
@@ -242,6 +253,8 @@ function renderRows({ cargarTendencias = true } = {}) {
   $("siguiente").disabled = pagina + 1 >= pages;
   if (cargarTendencias) cargarTendenciasVisibles();
 }
+// Usa los mismos parámetros para el gráfico principal y las mini-gráficas.
+// Máx utiliza el límite superior permitido por la API.
 function parametrosPeriodo() {
   const from = $("desde").value,
     to = $("hasta").value,
@@ -251,12 +264,15 @@ function parametrosPeriodo() {
   if (to) params.set("end", to);
   return params;
 }
+// Evita reutilizar una tendencia calculada para otro periodo.
 function clavePeriodo() {
   return `${rangoActual}|${$("desde").value}|${$("hasta").value}`;
 }
+// Bloquea las fechas durante una selección y las habilita al cargar el detalle.
 function activarFechas(activar) {
   ["desde", "hasta", "aplicar"].forEach((id) => ($(id).disabled = !activar));
 }
+// Solicita en paralelo el histórico de las empresas visibles.
 async function cargarTendenciasVisibles() {
   const visibles = filtradas.slice(
     pagina * POR_PAGINA,
@@ -296,11 +312,13 @@ async function cargarTendenciasVisibles() {
   );
   if (request === peticionTendencias) renderRows({ cargarTendencias: false });
 }
+// Alterna un favorito y lo persiste en el navegador.
 function toggleFav(t) {
   favoritos.has(t) ? favoritos.delete(t) : favoritos.add(t);
   localStorage.setItem("sp500-favoritos", JSON.stringify([...favoritos]));
   filter();
 }
+// Limpia el detalle cuando una consulta falla o no devuelve sesiones.
 function emptyPrices(msg) {
   preciosActuales = [];
   $("mensaje-precios").textContent = msg;
@@ -314,6 +332,8 @@ function emptyPrices(msg) {
   $("var-contexto").textContent = "—";
   $("kpi-variacion").classList.remove("positive", "negative");
 }
+// Carga los fundamentales y, en paralelo, los precios de la empresa y las
+// tendencias visibles de la tabla.
 async function selectCompany(t) {
   seleccionado = t;
   comparado = null;
@@ -366,6 +386,7 @@ async function selectCompany(t) {
     }
   }
 }
+// Actualiza KPI, tabla, gráfico y la mini-gráfica de la empresa seleccionada.
 async function loadPrices() {
   if (!seleccionado) return;
   const from = $("desde").value,
@@ -407,6 +428,7 @@ async function loadPrices() {
     if (req === peticion) emptyPrices(err.message);
   }
 }
+// Los KPI respetan siempre el primer y último cierre del periodo visible.
 function renderKPIs() {
   clearSkeleton();
   if (!preciosActuales.length) {
@@ -429,6 +451,7 @@ function renderKPIs() {
     `${preciosActuales.length} sesiones · ${fecha(first.date)} — ${fecha(last.date)}`;
   $("numero-precios").textContent = `(${preciosActuales.length})`;
 }
+// Muestra la tabla en orden descendente y calcula la variación diaria.
 function renderHistory() {
   const b = $("tabla-precios");
   b.replaceChildren();
@@ -450,6 +473,7 @@ function renderHistory() {
   }
   $("exportar-csv").disabled = !preciosActuales.length;
 }
+// Dibuja el gráfico SVG sin librerías externas: área, línea o velas OHLC.
 function drawChart() {
   const svg = $("grafico");
   svg.replaceChildren();
@@ -480,6 +504,7 @@ function drawChart() {
       t1 === t0
         ? (W - L - R) / 2 + L
         : L + ((t - t0) / (t1 - t0)) * (W - L - R),
+    // La escala se adapta al rango visible para hacer legibles sus variaciones.
     y = (v) => priceBottom - ((v - y0) / (y1 - y0)) * (priceBottom - T),
     positive = vals.at(-1) >= vals[0],
     color = positive ? "#087653" : "#c64f47";
@@ -655,6 +680,8 @@ function drawChart() {
   );
   svg.removeAttribute("hidden");
 }
+// El tooltip funciona como una regla de medición: muestra fecha, cierre,
+// variación diaria y, en velas, los valores OHLC.
 function showTooltip(i) {
   const p = preciosActuales[i],
     prev = preciosActuales[i - 1],
@@ -667,11 +694,13 @@ function showTooltip(i) {
     `${fecha(p.date)} · ${detalle} · Día ${d == null ? "—" : `${d >= 0 ? "+" : ""}${numero(d)}%`} · Vol. ${numero(p.volume, 0)}`;
   $("tooltip").hidden = false;
 }
+// Mantiene el tooltip junto al punto sobre el que se mueve el cursor.
 function positionTooltip(ev) {
   const r = $("grafico").getBoundingClientRect();
   $("tooltip").style.left = `${Math.max(0, ev.clientX - r.left + 8)}px`;
   $("tooltip").style.top = `${Math.max(0, ev.clientY - r.top - 40)}px`;
 }
+// Carga la serie comparada con el mismo rango y la dibuja normalizada.
 async function loadCompare() {
   if (!comparado) return;
   try {
@@ -687,6 +716,7 @@ async function loadCompare() {
     $("mensaje-precios").textContent += ` Comparación: ${e.message}`;
   }
 }
+// Convierte los botones de rango en fechas que entiende la API.
 function setRange(code) {
   if (!preciosActuales.length) return;
   const end = preciosActuales.at(-1).date,
@@ -713,6 +743,7 @@ function setRange(code) {
     .forEach((b) => b.classList.toggle("active", b.dataset.range === code));
   Promise.all([loadPrices(), cargarTendenciasVisibles()]);
 }
+// Exporta exactamente el periodo visible, sin incluir la serie comparada.
 function exportCSV() {
   if (!preciosActuales.length) return;
   const rows = [
@@ -739,6 +770,7 @@ function exportCSV() {
   a.click();
   URL.revokeObjectURL(url);
 }
+// Carga salud, sectores y catálogo por lotes de 100 empresas.
 async function iniciar() {
   if (actualizando) return;
   actualizando = true;
@@ -795,6 +827,7 @@ async function iniciar() {
   }
 }
 
+// Explicaciones accesibles por clic, Enter o barra espaciadora sobre cada KPI.
 function mostrarExplicacionKPI(kpi) {
   const explicacion = EXPLICACIONES_KPI[kpi];
   if (!explicacion) return;
@@ -806,6 +839,7 @@ function mostrarExplicacionKPI(kpi) {
       tarjeta.classList.toggle("seleccionado", tarjeta.dataset.kpi === kpi),
     );
 }
+// Cambia la representación sin volver a consultar la API.
 function cambiarModoGrafico(modo) {
   chartMode = modo;
   const nombres = {
@@ -822,6 +856,7 @@ function cambiarModoGrafico(modo) {
   if (preciosActuales.length) drawChart();
 }
 
+// Eventos de los KPI y del selector de visualización.
 document.querySelectorAll("[data-kpi]").forEach((tarjeta) => {
   tarjeta.addEventListener("click", () =>
     mostrarExplicacionKPI(tarjeta.dataset.kpi),
@@ -839,6 +874,7 @@ document.querySelectorAll("[data-chart-mode]").forEach((boton) => {
   );
 });
 
+// Eventos de búsqueda, ordenación, paginación, rangos, comparación y descarga.
 document.querySelectorAll(".orden").forEach(
   (b) =>
     (b.onclick = () => {

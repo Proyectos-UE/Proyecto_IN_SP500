@@ -27,6 +27,10 @@ Proyecto_IN_SP500/
 │   ├── models.py           # modelos Pydantic de entrada y salida
 │   ├── datos.py            # carga en memoria de los CSV
 │   └── inbox.py            # base de datos SQLite de eventos
+├── frontend/               ← interfaz web pública
+│   ├── app.js              # backend de la interfaz
+│   ├── index.html          # frontend de la interfaz
+│   └── styles.css          # estilos de la interfaz
 ├── ingesta/                ← obtención de los datos
 │   └── sp500_yahoo.py      # descarga desde Yahoo Finance
 ├── scripts/                ← utilidades que se ejecutan a mano
@@ -123,7 +127,7 @@ python3 -m uvicorn api.app:app --reload
 | GET | `/v1/sectors` | Sectores y número de empresas en cada uno |
 | POST | `/verificacion` | Webhook: recibe eventos firmados y los guarda |
 
-**Cabecera `x-origen`.** Todos los endpoints, salvo `/health`, exigen esta cabecera con el nombre del dispositivo o cliente que hace la petición (de 1 a 100 caracteres). Cada llamada a un GET se registra en la base de eventos junto con ese origen. Si falta, la respuesta es **422**. En `/docs` aparece como un campo más que hay que rellenar.
+**Origen de las consultas públicas.** Los GET de empresas, sectores y precios no requieren `x-origen`. El servidor asigna automáticamente el origen `peticion-publica` al registrar cada llamada, e ignora cualquier cabecera `x-origen` que envíe el visitante. Esto evita que el cliente elija el valor que queda registrado y poder dar permiso solo a las peticiones con clave establecida por el servidor.
 
 **Detalles del contrato:**
 
@@ -142,7 +146,7 @@ python3 -m uvicorn api.app:app --reload
 | 404 | La empresa no existe |
 | 409 | Se ha reutilizado un `event_id` con un contenido distinto |
 | 413 | El cuerpo de la petición supera los 64 KB |
-| 422 | Parámetros inválidos, falta la cabecera `x-origen`, `start` es posterior a `end` o el esquema del evento no es válido |
+| 422 | Parámetros inválidos, inválida cabecera de `x-origen` del webhook, `start` es posterior a `end` o el esquema del evento no es válido |
 | 503 | No hay datos cargados (falta ejecutar la ingesta) o no se pudo guardar el evento |
 
 ## Ejemplos de peticiones
@@ -150,23 +154,23 @@ python3 -m uvicorn api.app:app --reload
 ### Casos correctos
 
 ```bash
-curl -H "x-origen: mi-mac" "http://127.0.0.1:8000/v1/companies?limit=5"                                    # 200
-curl -H "x-origen: mi-mac" "http://127.0.0.1:8000/v1/companies?sector=Technology&limit=5"                  # 200
-curl -H "x-origen: mi-mac" http://127.0.0.1:8000/v1/companies/AAPL                                         # 200
-curl -H "x-origen: mi-mac" "http://127.0.0.1:8000/v1/companies/AAPL/prices?start=2025-01-01&end=2025-01-31" # 200
-curl -H "x-origen: mi-mac" http://127.0.0.1:8000/v1/sectors                                                # 200
-curl -H "x-origen: mi-mac" "http://127.0.0.1:8000/v1/companies?sector=NoExiste"                            # 200, lista vacía
+curl "http://127.0.0.1:8000/v1/companies?limit=5"                                    # 200
+curl "http://127.0.0.1:8000/v1/companies?sector=Technology&limit=5"                  # 200
+curl http://127.0.0.1:8000/v1/companies/AAPL                                         # 200
+curl "http://127.0.0.1:8000/v1/companies/AAPL/prices?start=2025-01-01&end=2025-01-31" # 200
+curl http://127.0.0.1:8000/v1/sectors                                                # 200
+curl "http://127.0.0.1:8000/v1/companies?sector=NoExiste"                            # 200, lista vacía
 ```
 
 ### Casos inválidos
 
 ```bash
-curl -H "x-origen: mi-mac" http://127.0.0.1:8000/v1/companies/ZZZZ                                          # 404 empresa inexistente
-curl -H "x-origen: mi-mac" 'http://127.0.0.1:8000/v1/companies/AA$PL'                                       # 422 ticker mal formado
-curl -H "x-origen: mi-mac" "http://127.0.0.1:8000/v1/companies?limit=0"                                     # 422 fuera de rango
-curl -H "x-origen: mi-mac" "http://127.0.0.1:8000/v1/companies/AAPL/prices?start=hola"                      # 422 fecha inválida
-curl -H "x-origen: mi-mac" "http://127.0.0.1:8000/v1/companies/AAPL/prices?start=2025-05-01&end=2025-01-01" # 422 rango invertido
-curl http://127.0.0.1:8000/v1/sectors                                                                       # 422 falta x-origen
+curl http://127.0.0.1:8000/v1/companies/ZZZZ                                          # 404 empresa inexistente
+curl 'http://127.0.0.1:8000/v1/companies/AA$PL'                                       # 422 ticker mal formado
+curl "http://127.0.0.1:8000/v1/companies?limit=0"                                     # 422 fuera de rango
+curl "http://127.0.0.1:8000/v1/companies/AAPL/prices?start=hola"                      # 422 fecha inválida
+curl "http://127.0.0.1:8000/v1/companies/AAPL/prices?start=2025-05-01&end=2025-01-01" # 422 rango invertido
+curl http://127.0.0.1:8000/v1/sectors                                                                       # 200; el servidor registra peticion-publica
 ```
 
 ### Acceso no autorizado (webhook)
@@ -191,7 +195,7 @@ Para el caso correcto (202), consulta el apartado siguiente.
 
 1. **Tamaño:** el cuerpo no puede superar los 64 KB. Si los supera, responde **413**.
 2. **Firma:** la cabecera `x-signature` debe ser `sha256=` seguido del HMAC-SHA256 del cuerpo, calculado con `WEBHOOK_SECRET`. Si falta o no coincide, responde **403**. La firma se calcula sobre los bytes exactos del cuerpo, así que cualquier cambio, aunque sea un espacio, la invalida.
-3. **Origen:** la cabecera `x-origen` es obligatoria, de 1 a 100 caracteres. Si no se cumple, responde **422**.
+3. **Origen:** la cabecera `x-origen` de /verificacion es obligatoria, de 1 a 100 caracteres. Si no se cumple, responde **422**. Este valor es obligatorio y funciona como clave solo para los emisores establecidos por el servidor; solo verifica un x-origen con formato valido ya que que de momento no hay scrips que lo requieran.
 4. **Esquema:** el cuerpo debe cumplir el modelo `ValidacionBase` de `api/models.py`, sin campos extra:
 
    ```json
@@ -262,7 +266,8 @@ python3 -m pytest -v
 Los tests **no necesitan la API arrancada ni los CSV reales**: crean datos de ejemplo en una carpeta temporal y usan una clave de prueba propia. Cubren:
 
 - **Casos correctos:** listado, filtros, paginación, detalle, precios por rango, sectores y valores vacíos como `null`.
-- **Casos inválidos:** parámetros fuera de rango, ticker mal formado, fechas inválidas, empresa inexistente (404), falta de `x-origen` (422) y ausencia de datos (503).
+- **Casos inválidos:** parámetros fuera de rango, ticker mal formado, fechas inválidas, empresa inexistente (404), falta de `x-origen` en el /verificacion (422) y ausencia de datos (503).
+- **Origen de las consultas:** los GET no requieren cabecera y siempre registran `peticion-publica`, incluso si el cliente intenta enviar otro valor.
 - **Acceso no autorizado al webhook:** sin firma, firma con otra clave y cuerpo modificado después de firmar (403), además de esquema inválido (422) y tamaño excesivo (413).
 - **Bandeja de eventos:** guardado, duplicados, conflicto de contenido (409), eventos de distintos orígenes y persistencia al reabrir la base.
 
@@ -271,5 +276,5 @@ Los tests **no necesitan la API arrancada ni los CSV reales**: crean datos de ej
 - **Datos en memoria:** la API carga los CSV al arrancar y necesita reiniciarse para ver datos nuevos. Cada proceso tiene su propia copia.
 - **Ingesta sin validación de esquema:** los datos de Yahoo se guardan tal como llegan. Si la descarga se interrumpe, se conserva lo descargado hasta ese momento.
 - **Uso de los datos:** Yahoo Finance permite su uso personal. Por eso el dataset completo no se incluye en el repositorio (`data/` está en `.gitignore`).
-- **Sin autenticación en las consultas:** los GET son públicos. `x-origen` sirve para identificar y registrar al cliente, pero no es una credencial.
+- **Sin autenticación en las consultas:** los GET son públicos y el servidor registra su origen fijo como `peticion-publica`. No se identifica individualmente a los visitantes. El webhook sí exige firma HMAC y una cabecera `x-origen` declarada por el emisor.
 - **Una sola instancia:** la base de eventos es un archivo SQLite local y no está pensada para varias instancias en paralelo.
