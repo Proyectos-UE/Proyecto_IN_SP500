@@ -38,7 +38,7 @@ def valid_signature(body: bytes, received: str, secretWH: bytes) -> bool:
 
 # Las consultas públicas de la web no autentican un origen valido.
 # El origen se asigna en el servidor y no se acepta desde una cabecera del cliente.
-ORIGEN_PUBLICO = "peticion-externa"
+ORIGEN_PUBLICO = "peticion-publica"
 
 # El webhook sí recibe una clave declarada per el que hace la petición.
 XOrigenWebhook = Annotated[str | None, Header(description="Origen declarado por el emisor de la petición (1 a 100 caracteres)")]
@@ -133,7 +133,7 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) ->
         if not valid_signature(bodyRaw, secret_recibido, secretWH):
             raise HTTPException(403, 'Firma Invalida')
 
-        # Dispositivo que envía el evento: junto con event_id forma la clave del evento. Se asigna "peticion-externa"
+        # Dispositivo que envía el evento: junto con event_id forma la clave del evento. Se asigna "peticion-publica"
         origen = comprobar_origen(x_origen)
 
         try:
