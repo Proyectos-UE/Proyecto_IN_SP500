@@ -10,6 +10,10 @@ import pandas as pd
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi import Path as PathParam, Query
+#frontend
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
 from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
 
@@ -20,6 +24,9 @@ from api.models import Company, Evento, PricePoint, PriceSeries, Sector, Validac
 load_dotenv()
 
 DATA = Path(__file__).resolve().parent.parent / 'data'
+#frontend
+FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+
 
 # Ticker válido: letras, números, punto o guion (AAPL, BRK-B), de 1 a 10 caracteres
 Ticker = Annotated[str, PathParam(pattern=r'^[A-Za-z0-9.\-]{1,10}$', description='Símbolo, p. ej. AAPL')]
@@ -80,6 +87,14 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) ->
     inbox = Inbox(inboxPath or dataDir / 'inbox.db')
 
     app = FastAPI(title='API_SP500', version="0.1.0")
+
+    #frontend
+    app.mount("/static", StaticFiles(directory=str(FRONTEND)), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def interfaz():
+        return FileResponse(FRONTEND / "index.html")
+
 
     def guardar_llamada(request: Request, origen: str) -> None:
         """Guarda en la bandeja que ha llegado esta llamada: (origen, id generado, 'MÉTODO /ruta')."""
