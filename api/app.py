@@ -297,6 +297,12 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None,
         return {'data_loaded': store.loaded, 'data_version': store.version}
     
     return app
+
+def elegir_carpeta_datos(base: Path = DATA) -> Path:
+    """Datos que sirve la API: la ingesta publicada si existe; si no, la muestra del repo."""
+    if (base / 'current.json').exists() or (base / 'sp500_precios.csv').exists():
+        return base
+    return base / 'sample'
     
 
 def create_from_env() -> FastAPI:
@@ -308,6 +314,10 @@ def create_from_env() -> FastAPI:
         os.environ.get('API_KEY_LECTOR', ''): 'lector',
         os.environ.get('API_KEY_ADMIN', ''): 'admin',
     }
-    return create_app(DATA, secretWH.encode(), apiKeys=claves)
+    carpeta = elegir_carpeta_datos()
+    if carpeta != DATA:
+        print('Aviso: no hay ingesta publicada; se usan los datos de muestra de data/sample')
+    # La bandeja de eventos va siempre en data/ para no escribir dentro de la muestra
+    return create_app(carpeta, secretWH.encode(), inboxPath=DATA / 'inbox.db', apiKeys=claves)
 
 app = create_from_env()
