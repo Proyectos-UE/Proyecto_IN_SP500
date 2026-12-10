@@ -5,11 +5,16 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 from typing import Annotated
+import secrets
+import json
 
 import pandas as pd
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi import Path as PathParam, Query
+from fastapi import Security                      # auth
+from fastapi.security import APIKeyHeader         # auth
+
 #frontend
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -26,6 +31,11 @@ load_dotenv()
 DATA = Path(__file__).resolve().parent.parent / 'data'
 #frontend
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+
+# La API key llega en la cabecera X-API-Key. Con auto_error=False la comprobamos
+# nosotros para responder 401 con un mensaje claro. En /docs aparece el botón "Authorize".
+APIKey = APIKeyHeader(name='X-API-Key', auto_error=False,
+                      description='Clave de acceso (API_KEY_LECTOR o API_KEY_ADMIN del .env)')
 
 
 # Ticker válido: letras, números, punto o guion (AAPL, BRK-B), de 1 a 10 caracteres
@@ -71,7 +81,8 @@ def nan_to_none(value):
     """pandas usa NaN para los huecos; en JSON tiene que ser null."""
     return None if pd.isna(value) else value
 
-def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) -> FastAPI:
+def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None,
+               apiKeys: dict[str, str] | None = None) -> FastAPI:
     """Crea la app. Los eventos recibidos se guardan en inboxPath (por defecto dataDir/inbox.db)."""
     if not secretWH:
         raise ValueError('La variable WebhookSecret es necesaria')
@@ -79,6 +90,36 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) ->
     store = DataStore(dataDir)
     store.load()
     inbox = Inbox(inboxPath or dataDir / 'inbox.db')
+
+
+    
+    # Claves válidas -> rol. Las vacías se ignoran: si no hay claves configuradas, nadie entra.
+    claves = {clave: rol for clave, rol in (apiKeys or {}).items() if clave}
+
+    def usuario_actual(clave: str | None = Security(APIKey)) -> str:
+        """AUTENTICACIÓN: comprueba la API key y devuelve su rol (401 si falta o no vale)."""
+        if not clave:
+            raise HTTPException(401, 'Falta la cabecera X-API-Key',
+                                headers={'WWW-Authenticate': 'ApiKey'})
+        for valida, rol in claves.items():
+            # compare_digest tarda lo mismo acierte o falle: no da pistas sobre la clave
+            if secrets.compare_digest(clave.encode(), valida.encode()):
+                return rol
+        raise HTTPException(401, 'API key no válida', headers={'WWW-Authenticate': 'ApiKey'})
+
+    def requiere_rol(*roles: str):
+        """AUTORIZACIÓN: solo deja pasar a los roles indicados (403 si no)."""
+        def comprobar(rol: Annotated[str, Depends(usuario_actual)]) -> str:
+            if rol not in roles:
+                raise HTTPException(403, f'El rol "{rol}" no tiene permiso para esta operación')
+            return rol
+        return comprobar
+
+    ERRORES_AUTH = {401: {'description': 'Falta la API key o no es válida'},
+                    403: {'description': 'La clave no tiene permiso para esta operación'}}
+
+
+    
 
     app = FastAPI(title='API_SP500', version="0.1.0")
 
@@ -225,15 +266,48 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None) ->
             for r in df.itertuples()
         ]
         return PriceSeries(ticker=ticker.upper(), count=len(prices), prices=prices)
+
+    @app.get('/admin/eventos', tags=['admin'], responses=ERRORES_AUTH)
+    def ver_eventos(
+        rol: Annotated[str, Depends(requiere_rol('lector', 'admin'))],
+        limit: Annotated[int, Query(ge=1, le=200)] = 20,
+    ) -> list[dict]:
+        """Últimos eventos y llamadas guardados en la bandeja. Roles: lector, admin."""
+        try:
+            return inbox.ultimos(limit)
+        except sqlite3.Error:
+            raise HTTPException(503, 'No se pudo leer la bandeja de eventos')
+
+    @app.get('/admin/ingestas', tags=['admin'], responses=ERRORES_AUTH)
+    def ver_ingestas(
+        rol: Annotated[str, Depends(requiere_rol('lector', 'admin'))],
+        limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    ) -> list[dict]:
+        """Últimas ejecuciones de la ingesta, publicadas o no. Roles: lector, admin."""
+        historial = dataDir / 'ingestion_history.jsonl'
+        if not historial.exists():
+            return []
+        lineas = historial.read_text(encoding='utf-8').splitlines()[-limit:]
+        return [json.loads(linea) for linea in reversed(lineas) if linea.strip()]
+
+    @app.post('/admin/recargar', tags=['admin'], responses=ERRORES_AUTH)
+    def recargar(rol: Annotated[str, Depends(requiere_rol('admin'))]) -> dict:
+        """Vuelve a cargar la versión publicada de los datos. Solo rol admin."""
+        store.load()
+        return {'data_loaded': store.loaded, 'data_version': store.version}
     
     return app
     
 
 def create_from_env() -> FastAPI:
-    """Requiere la variable de entorno "WEBHOOK_SECRET" para iniciar si no falla"""
+    """Requiere WEBHOOK_SECRET. Las API keys son opcionales: sin ellas, /admin responde 401."""
     secretWH = os.environ.get('WEBHOOK_SECRET')
     if not secretWH:
         raise RuntimeError('Asigna WEBHOOK_SECRET antes de iniciar la app')
-    return create_app(DATA, secretWH.encode())
+    claves = {
+        os.environ.get('API_KEY_LECTOR', ''): 'lector',
+        os.environ.get('API_KEY_ADMIN', ''): 'admin',
+    }
+    return create_app(DATA, secretWH.encode(), apiKeys=claves)
 
 app = create_from_env()
