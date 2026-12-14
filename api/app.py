@@ -16,6 +16,10 @@ from fastapi import Security                      # auth
 from fastapi.security import APIKeyHeader         # auth
 
 #frontend
+
+from api.cartera import simular_cartera
+from api.rutas_cartera import SolicitudCartera
+
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -295,6 +299,70 @@ def create_app(dataDir: Path, secretWH: bytes, inboxPath: Path | None = None,
         """Vuelve a cargar la versión publicada de los datos. Solo rol admin."""
         store.load()
         return {'data_loaded': store.loaded, 'data_version': store.version}
+
+
+    # ==========================================
+    # SIMULADOR DE CARTERA DE INVERSIÓN
+    # ==========================================
+
+    @app.post(
+        "/v1/portfolio/simulate",
+        tags=["Cartera"],
+        summary="Simular una cartera de inversión"
+    )
+    def simulate_portfolio(
+        solicitud: SolicitudCartera,
+        request: Request
+    ) -> dict:
+        """
+        Simula una cartera mediante la estrategia Buy and Hold.
+
+        Calcula la rentabilidad, volatilidad, máxima caída,
+        evolución histórica y resultados individuales.
+        """
+
+        guardar_llamada(request, ORIGEN_PUBLICO)
+
+        # Comprobar que existen datos disponibles
+        require_data()
+
+        # Normalizar los símbolos de las empresas
+        pesos = {}
+
+        for ticker, peso in solicitud.pesos.items():
+            simbolo = ticker.strip().upper()
+
+            if simbolo in pesos:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Empresa repetida: {simbolo}"
+                )
+
+            if simbolo not in store.companies:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Empresa no encontrada: {simbolo}"
+                )
+
+            pesos[simbolo] = peso
+
+        # Ejecutar la simulación
+        try:
+            resultado = simular_cartera(
+                precios=store.prices,
+                capital=solicitud.capital,
+                pesos=pesos,
+                fecha_inicio=solicitud.fecha_inicio,
+                fecha_fin=solicitud.fecha_fin
+            )
+
+            return resultado
+
+        except ValueError as error:
+            raise HTTPException(
+                status_code=422,
+                detail=str(error)
+            ) from error
     
     return app
 

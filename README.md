@@ -301,3 +301,79 @@ Los tests **no necesitan la API arrancada ni los CSV reales**: crean datos de ej
 - **Uso de los datos:** Yahoo Finance permite su uso personal. Por eso el dataset completo no se incluye en el repositorio (`data/` está en `.gitignore`).
 - **Sin autenticación en las consultas:** los GET son públicos y el servidor registra su origen fijo como `peticion-publica`. No se identifica individualmente a los visitantes. El webhook sí exige firma HMAC y una cabecera `x-origen` declarada por el emisor.
 - **Una sola instancia:** la base de eventos es un archivo SQLite local y no está pensada para varias instancias en paralelo.
+
+## Simulador de cartera de inversión
+
+El proyecto incorpora un simulador de inversión histórica que
+permite analizar el comportamiento de una cartera formada por
+empresas pertenecientes al S&P 500.
+
+La simulación utiliza una estrategia Buy and Hold, adquiriendo
+las posiciones al inicio del periodo y manteniéndolas hasta
+la fecha final.
+
+### Funcionalidades
+
+- Selección de múltiples empresas.
+- Configuración del capital inicial.
+- Asignación personalizada de pesos.
+- Distribución equitativa automática.
+- Selección del intervalo temporal.
+- Cálculo de rentabilidad y riesgo.
+- Visualización interactiva de resultados.
+- Exportación de resultados en CSV.
+
+### Endpoint
+
+POST /v1/portfolio/simulate
+
+Ejemplo de solicitud:
+
+```json
+{
+  "capital": 10000,
+  "pesos": {
+    "AAPL": 50,
+    "MSFT": 50
+  },
+  "fecha_inicio": "2026-11-25",
+  "fecha_fin": "2026-12-09"
+}
+```
+
+### Indicadores financieros
+
+| Indicador | Descripción |
+|---|---|
+| Capital final | Valor de la cartera al finalizar el periodo |
+| Beneficio | Diferencia entre capital final e inicial |
+| Rentabilidad | Variación porcentual del patrimonio |
+| Volatilidad anualizada | Desviación típica de los rendimientos diarios multiplicada por la raíz cuadrada de 252 |
+| Maximum Drawdown | Mayor caída porcentual desde un máximo anterior |
+
+### Consideraciones metodológicas
+
+- Se utilizan precios de cierre ajustados.
+- Se permite la adquisición de acciones fraccionadas.
+- Los pesos deben sumar el 100 %.
+- Se utilizan exclusivamente sesiones comunes a todas las empresas.
+- Se requieren al menos dos sesiones comunes.
+- Se excluyen comisiones, impuestos y costes de transacción.
+- La cartera mantiene las posiciones iniciales sin rebalanceo.
+- La simulación se basa en datos históricos.
+
+### Acceso a la interfaz
+
+http://127.0.0.1:8000/static/cartera.html
+
+### Pruebas automatizadas
+
+El simulador dispone de 13 pruebas automatizadas que verifican
+los cálculos financieros, la validación de parámetros y el
+comportamiento del endpoint ante solicitudes incorrectas.
+
+Para ejecutarlas:
+
+```bash
+python -m pytest tests/test_cartera.py -v
+```
