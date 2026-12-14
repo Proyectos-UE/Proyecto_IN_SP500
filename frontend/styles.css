@@ -708,3 +708,36 @@ footer {
     min-width: 660px;
   }
 }
+/* Acceso al simulador de cartera */
+
+.btn-cartera {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 24px;
+  background-color: var(--green);
+  color: white;
+  border-radius: 10px;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.2s ease,
+              transform 0.2s ease;
+}
+
+.btn-cartera:hover {
+  background-color: #065c41;
+  transform: translateY(-2px);
+}
+
+.btn-cartera:active {
+  transform: translateY(0);
+}
+
+@media (max-width: 650px) {
+  .btn-cartera {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
