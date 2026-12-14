@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador de cartera · S&P 500</title>
+  <link rel="stylesheet" href="cartera.css?v=2">
+  <script defer src="cartera.js?v=2"></script>
+</head>
+<body>
+<header><strong>S&P <span>500</span></strong><a href="/">← Volver al explorador</a></header>
+<main>
+  <h1>Simulador de cartera</h1>
+  <p>Compra al primer cierre común y mantén las posiciones hasta el último. Se admiten fracciones de acciones. Sin comisiones ni impuestos.</p>
+  <div class="layout">
+    <form id="formulario">
+      <h2>Tu inversión</h2>
+      <label>Capital inicial (USD)<input id="capital" type="number" step="0.01" min="0.01" value="10000" required></label>
+      <div class="par">
+        <label>Desde<input id="inicio" type="date" value="2026-11-25" required></label>
+        <label>Hasta<input id="fin" type="date" value="2026-12-09" required></label>
+      </div>
+      <h2>Empresas y pesos</h2>
+      <div id="filas"></div>
+      <button type="button" id="agregar" disabled>+ Añadir empresa</button>
+      <button type="button" id="repartir" disabled>Repartir por igual</button>
+      <p id="total" aria-live="polite"></p>
+      <button id="enviar" disabled>Simular cartera</button>
+      <button type="button" id="reiniciar" disabled>Restablecer ejemplo</button>
+      <p id="estado" role="status">Cargando empresas…</p>
+    </form>
+    <div id="espera">Elige las empresas, reparte el 100 % del capital y pulsa «Simular cartera».</div>
+    <section id="resultado" hidden>
+      <article>
+        <div class="linea"><h2>Capital final</h2><button id="csv">Descargar CSV</button></div>
+        <strong id="saldo"></strong>
+        <div id="periodo"></div>
+        <dl id="metricas"></dl>
+        <h2>Evolución del capital (USD)</h2>
+        <div id="referencia"></div>
+        <canvas id="curva" role="img" aria-label="Evolución por sesión"></canvas>
+        <output id="lectura"></output>
+        <input id="sesion" aria-label="Consultar sesión" type="range" min="0">
+        <details>
+          <summary>¿Cómo interpreto las cifras?</summary>
+          <p>La rentabilidad expresa cuánto ha ganado o perdido la cartera respecto al capital inicial. La máxima caída mide el peor descenso desde un máximo anterior dentro del periodo.</p>
+          <p>La volatilidad anualizada estima cuánto fluctúan los rendimientos diarios usando 252 sesiones al año. Con pocas sesiones es poco representativa. Se necesitan al menos tres cierres comunes para calcularla.</p>
+        </details>
+      </article>
+      <article>
+        <h2>Distribución inicial y resultado por empresa</h2>
+        <div class="reparto"><div id="anillo"></div><div id="barras"></div></div>
+        <div class="tabla"><table>
+          <thead><tr><th>Empresa</th><th>Peso</th><th>Inversión</th><th>Acciones</th><th>Compra</th><th>Cierre final</th><th>Valor final</th><th>Resultado</th><th>Variación</th></tr></thead>
+          <tbody id="detalle"></tbody>
+        </table></div>
+      </article>
+    </section>
+  </div>
+</main>
+</body>
+</html>
